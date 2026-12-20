@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 세계와 주역 프로필: 링크가 있는 누구나 읽고 고칠 수 있어요.
+    match /worlds/{id} { allow read, write: if true; }
+    match /cast/{id}   { allow read, write: if true; }
+    // 사진: 올리기와 보기만 돼요. 1MB보다 큰 건 막아요.
+    match /photos/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.data is string
+                    && request.resource.data.data.size() < 1000000;
+    }
+    // 편집 기록: 추가만 되고 고치거나 지울 수 없어요. 실수로 지운 세계를 되살릴 때 써요.
+    match /history/{id} { allow read, create: if true; }
+  }
+}

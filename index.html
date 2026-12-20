@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>평가원 세계 관측도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Nanum+Pen+Script&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e6e3ef,#1d1728);--ink:light-dark(#1d1728,#ece8f4);--chalk:light-dark(#2b2340,#f4f1fa);
+--panel:light-dark(#f8f7fc,#272035);--muted:light-dark(#5b5470,#aaa2bc);--soft:light-dark(#d6d1e4,#3a3049);
+--fit:light-dark(#8a6500,#f2d16b);--unfit:light-dark(#b8321c,#ff7d66);--review:light-dark(#3557c4,#93b2ff);
+--pen:'Nanum Pen Script',cursive;--sans:'Gowun Dodum',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--review);outline-offset:2px}
+
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#map.drag{cursor:grabbing}
+#map path{fill:none;stroke:var(--chalk);stroke-linecap:round;stroke-linejoin:round}
+#map .link{stroke-width:2.6;opacity:.75}
+#map .node{cursor:pointer;outline:none}
+#map .node .hit{fill:var(--bg);stroke:none}
+#map .node .ring{stroke-width:3.4}
+#map .node:hover .ring,#map .node:focus-visible .ring{stroke-width:5.5}
+#map .node:focus-visible .hit{fill:var(--soft)}
+#map text{fill:var(--ink);font-family:var(--pen);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#map .v{font-family:var(--sans);font-size:15px}
+#map .fit .ring{stroke:var(--fit)}#map .fit .v{fill:var(--fit)}
+#map .unfit .ring{stroke:var(--unfit)}#map .unfit .v{fill:var(--unfit)}
+#map .review .ring{stroke:var(--review)}#map .review .v{fill:var(--review)}
+#map .none .v{fill:var(--muted)}
+#map .dim{opacity:.18}
+#map .center .poly{stroke-width:3}
+#map .add text{font-size:40px}
+#map .add:hover text,#map .add:focus-visible text{fill:var(--review)}
+
+header{position:fixed;top:0;left:0;padding:16px 20px;max-width:min(520px,100%);pointer-events:none}
+header>*{pointer-events:auto}
+h1{font:400 52px/1.05 var(--pen);margin:0}
+#status{font-size:14px;color:var(--muted);margin-top:6px}
+.tools{position:fixed;top:16px;right:20px;display:flex;gap:8px;align-items:center}
+#q{width:200px;height:44px;border-radius:22px;border:2px solid var(--soft);background:var(--panel);padding:0 16px;font-size:16px}
+.zoom{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px}
+.zoom button{width:44px;height:44px;border-radius:50%;border:2px solid var(--soft);background:var(--panel);font-size:22px;line-height:1}
+.zoom button.fit{font-size:13px}
+
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--panel);border-left:2px solid var(--soft);
+transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column;z-index:5}
+#drawer.open{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 0}
+.dh button,.btn{height:44px;padding:0 18px;border-radius:22px;border:2px solid var(--soft);background:transparent}
+.btn.primary{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.btn.danger{color:var(--unfit);border-color:currentColor}
+#body{overflow-y:auto;padding:8px 22px 40px;flex:1}
+#body h2{font:400 46px/1.05 var(--pen);margin:6px 0 8px}
+#body h3{font-size:17px;margin:26px 0 6px;font-weight:700}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pill{font-size:14px;padding:2px 12px;border-radius:14px;border:1.5px solid var(--soft)}
+.pill.fit{color:var(--fit);border-color:currentColor}.pill.unfit{color:var(--unfit);border-color:currentColor}.pill.review{color:var(--review);border-color:currentColor}
+.tag{font-size:18px;margin:0 0 4px}
+.txt{white-space:pre-wrap;margin:0}
+.empty{color:var(--muted);font-size:15px}
+.meta{color:var(--muted);font-size:13px;margin-top:28px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+label{display:block;font-size:15px;font-weight:700;margin:16px 0 4px}
+input[type=text],textarea{width:100%;border:2px solid var(--soft);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px}
+textarea{min-height:110px;resize:vertical;line-height:1.55}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{margin:0;font-weight:400;padding:8px 16px;border-radius:20px;border:2px solid var(--soft);cursor:pointer;min-height:44px;display:flex;align-items:center}
+.seg input:checked+label{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.seg input:focus-visible+label{outline:3px solid var(--review);outline-offset:2px}
+.confirm{margin-top:14px;padding:12px 14px;border-radius:12px;border:2px solid var(--unfit)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:14px 0 4px}
+.gal figure{margin:0;position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--soft)}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.gal button.x{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1}
+.gal button.open{display:block;width:100%;height:100%;padding:0;border:0;background:transparent}
+.up{display:inline-flex;align-items:center;height:44px;padding:0 18px;border-radius:22px;border:2px dashed var(--soft);cursor:pointer;font-weight:400;margin:6px 0 0;position:relative}
+.up input{position:absolute;opacity:0;width:1px;height:1px}
+.up:focus-within{outline:3px solid var(--review);outline-offset:2px}
+.hint{color:var(--muted);font-size:14px}
+.cast{display:grid;gap:14px;margin-top:12px}
+.card{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;padding:14px;border-radius:16px;border:2px solid var(--soft)}
+.ph{width:104px;height:104px;border-radius:50%;overflow:hidden;background:var(--soft);display:grid;place-items:center;font:400 44px/1 var(--pen);color:var(--muted)}
+.ph img{width:100%;height:100%;object-fit:cover}
+#body .card h3{margin:2px 0;font:400 34px/1.1 var(--pen)}.card h3 .empty{font-size:inherit}
+.card .role{color:var(--muted);font-size:14px;margin:0 0 6px}
+.card .txt{font-size:15px}
+.card .btn{height:36px;font-size:14px;padding:0 14px;margin-top:8px}
+@media(max-width:420px){.card{grid-template-columns:72px minmax(0,1fr)}.ph{width:72px;height:72px;font-size:32px}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+#toast.on{opacity:1}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;place-items:center;z-index:10;cursor:zoom-out}
+#lightbox.on{display:grid}
+#lightbox img{max-width:94vw;max-height:94vh;object-fit:contain}
+
+@media(max-width:700px){
+ h1{font-size:40px}
+ .tools{top:auto;bottom:20px;left:20px;right:84px}#q{width:100%}
+ #drawer{top:auto;width:100%;height:82vh;border-left:0;border-top:2px solid var(--soft);border-radius:18px 18px 0 0;transform:translateY(105%)}
+}
+@media(prefers-reduced-motion:reduce){#drawer,#toast{transition:none}}
+</style>
+</head>
+<body>
+<svg id="map" aria-label="세계 지도"></svg>
+<header>
+ <h1>평가원 세계 관측도</h1>
+ <div id="status">불러오는 중</div>
+</header>
+<div class="tools"><input id="q" type="search" placeholder="세계 찾기" aria-label="세계 찾기" autocomplete="off"></div>
+<div class="zoom"><button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button><button id="zfit" class="fit" aria-label="전체 보기">전체</button></div>
+<aside id="drawer" aria-label="설정 패널"><div class="dh"><span id="dtitle" class="empty"></span><button id="close">닫기</button></div><div id="body"></div></aside>
+<div id="toast" role="status"></div>
+<div id="lightbox" role="dialog" aria-label="사진 크게 보기"><img alt="첨부 사진"></div>
+
+<script src="firebase-config.js"></script>
+<script type="module">
+// ---------- Firebase 저장소 연결 ----------
+const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+async function connect(){
+ const cfg=window.FIREBASE_CONFIG;
+ if(!cfg||!cfg.projectId)return null;
+ const {initializeApp}=await import(SDK+'firebase-app.js');
+ const F=await import(SDK+'firebase-firestore.js');
+ const fs=F.getFirestore(initializeApp(cfg));
+ const log=(op,path,data)=>F.addDoc(F.collection(fs,'history'),{op,path,data:data??null,at:Date.now()}).catch(()=>{});
+ const db={
+  doc(path){const ref=F.doc(fs,path);return{
+   async set(data){await F.setDoc(ref,data);log('set',path,data)},
+   async delete(){let old=null;try{old=(await F.getDoc(ref)).data()??null}catch(e){}await F.deleteDoc(ref);log('delete',path,old)}}},
+  collection(name){return{onSnapshot(cb,err){return F.onSnapshot(F.collection(fs,name),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))}),err)}}}
+ };
+ const photoCache=new Map();
+ const assets={
+  async upload(blob){
+   const data=await toDataURL(blob);
+   const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+   await F.setDoc(F.doc(fs,'photos/'+id),{data,createdAt:Date.now()});
+   photoCache.set(id,data);return{id}},
+  async get(id){
+   if(photoCache.has(id))return photoCache.get(id);
+   const p=F.getDoc(F.doc(fs,'photos/'+id)).then(s=>s.exists()?s.data().data:'').catch(()=>'');
+   photoCache.set(id,p);const v=await p;photoCache.set(id,v);return v}
+ };
+ return{db,assets};
+}
+// 사진은 Firestore 문서 한 개(1MB)에 들어가도록 줄여서 저장해요.
+async function toDataURL(file){
+ const bm=await createImageBitmap(file);
+ for(const [max,qual] of [[1600,.85],[1280,.8],[1024,.75],[800,.7],[640,.6]]){
+  const k=Math.min(1,max/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');
+  cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);
+  const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(bm,0,0,cv.width,cv.height);
+  const url=cv.toDataURL('image/jpeg',qual);if(url.length<900000)return url}
+ throw new Error('사진이 너무 커요')
+}
+
+// ---------- 화면 ----------
+const VERDICT={none:'미평가',review:'평가 중',fit:'적합',unfit:'부적합'};
+const FIELDS=[['overview','세계 개요'],['entry','진입 시 외형·종족 변화'],['people','주요 인물과 세력'],['evaluation','평가 기록'],['notes','메모']];
+const CAST=['m1','m2','m3'];
+const NS='http://www.w3.org/2000/svg';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svg=$('map'),drawer=$('drawer'),body=$('body');
+
+let worlds=[],cast={},db=null,assets=null,mode='loading',view=null,confirmDel=false,q='',photos=[],busy=0;
+
+function hash(s){let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const f=n=>n.toFixed(1);
+
+function roughCircle(cx,cy,r,R){
+ const a0=R()*6.283,gap=(R()-.35)*.5,p1=R()*6,p2=R()*6,n=40;let d='';
+ for(let i=0;i<=n;i++){const a=a0+(6.283-gap)*i/n,rr=r*(1+.045*Math.sin(a*2+p1)+.03*Math.sin(a*3+p2));
+  d+=(i?'L':'M')+f(cx+rr*Math.cos(a))+' '+f(cy+rr*Math.sin(a))}
+ return d}
+function roughPoly(r,k,rot,R){let d='';for(let i=0;i<=k;i++){const a=rot+6.283*(i%k)/k,rr=r*(1+(R()-.5)*.12),j=i===k?(R()-.5)*14:0;
+ d+=(i?'L':'M')+f(rr*Math.cos(a)+j)+' '+f(rr*Math.sin(a)+j)}return d}
+function link(x,y,r,R){
+ const L=Math.hypot(x,y),ux=x/L,uy=y/L,s=[ux*92,uy*92],e=[x-ux*(r+12),y-uy*(r+12)];
+ const m=[(s[0]+e[0])/2,(s[1]+e[1])/2],o=(R()-.5)*L*.45;
+ return `M${f(s[0])} ${f(s[1])}Q${f(m[0]-uy*o)} ${f(m[1]+ux*o)} ${f(e[0])} ${f(e[1])}`}
+function slots(n){const out=[];let ring=0;while(out.length<n){const cnt=6+ring*4,rad=250+ring*170,off=-Math.PI/2+ring*.42;
+ for(let j=0;j<cnt&&out.length<n;j++){const a=off+6.283*j/cnt;out.push([rad*Math.cos(a),rad*Math.sin(a)])}ring++}return out}
+function lines(name){if(name.length<=6)return[name];const sp=name.indexOf(' ',Math.floor(name.length/2)-2);
+ const c=sp>0&&sp<name.length-1?sp:Math.ceil(name.length/2);return[name.slice(0,c).trim(),name.slice(c).trim()]}
+
+let vb=null,bounds=900;
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e}
+function sorted(){return worlds.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))}
+function match(w){if(!q)return true;const t=q.toLowerCase();return[w.name,w.genre,w.tagline].some(v=>String(v||'').toLowerCase().includes(t))}
+
+function drawMap(){
+ const focusId=document.activeElement?.closest?.('.node')?.dataset.key;
+ svg.textContent='';
+ const list=sorted(),P=slots(list.length+1);
+ bounds=Math.max(...P.map(p=>Math.hypot(p[0],p[1])))+130;
+ const gl=el('g',{},svg),gn=el('g',{},svg);
+ const c=el('g',{class:'node center',tabindex:0,role:'button','aria-label':'평가원, 주역 프로필 열기','data-key':'center'},gn);
+ el('circle',{class:'hit',r:88},c);
+ const R=rng(7);[[84,5,.3],[80,4,.9],[78,5,1.55]].forEach(([r,k,rot])=>el('path',{class:'poly',d:roughPoly(r,k,rot,R)},c));
+ el('text',{y:2,'font-size':40},c).textContent='평가원';
+ c.addEventListener('click',()=>openCast());
+ list.forEach((w,i)=>{
+  const [x,y]=P[i],R=rng(hash(w.id)),v=w.verdict in VERDICT?w.verdict:'none',dim=!match(w);
+  el('path',{class:'link'+(dim?' dim':''),d:link(x,y,64,R)},gl);
+  const g=el('g',{class:`node ${v}${dim?' dim':''}`,tabindex:0,role:'button','aria-label':`${w.name||'이름 없는 세계'}, ${VERDICT[v]}`,'data-key':w.id,transform:`translate(${f(x)} ${f(y)})`},gn);
+  el('circle',{class:'hit',r:64},g);el('path',{class:'ring',d:roughCircle(0,0,62,R)},g);
+  const ls=lines(w.name||'이름 없음'),fs=Math.min(38,Math.max(22,200/Math.max(...ls.map(s=>s.length),3)));
+  ls.forEach((s,j)=>el('text',{y:f((j-(ls.length-1)/2)*fs*.95),'font-size':f(fs)},g).textContent=s);
+  el('text',{class:'v',y:84},g).textContent=(w.genre?w.genre+'  ':'')+VERDICT[v];
+  g.addEventListener('click',()=>openWorld(w.id));
+ });
+ const [ax,ay]=P[list.length];
+ el('path',{class:'link',d:link(ax,ay,46,rng(99))},gl);
+ const a=el('g',{class:'node add',tabindex:0,role:'button','aria-label':'세계 추가','data-key':'add',transform:`translate(${f(ax)} ${f(ay)})`},gn);
+ el('rect',{class:'hit',x:-80,y:-42,width:160,height:84,rx:20,fill:'transparent'},a);
+ el('text',{y:-14},a).textContent='+ 세계';el('text',{y:22},a).textContent='추가';
+ a.addEventListener('click',()=>openNew());
+ if(!vb)fit();else apply();
+ if(focusId)svg.querySelector(`[data-key="${CSS.escape(focusId)}"]`)?.focus();
+}
+svg.addEventListener('keydown',e=>{const n=e.target.closest?.('.node');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+
+function fit(){const w=svg.clientWidth||800,h=svg.clientHeight||600,s=2*bounds/Math.min(w,h)*.95;vb={x:-w*s/2,y:-h*s/2,w:w*s,h:h*s};apply()}
+function apply(){svg.setAttribute('viewBox',`${f(vb.x)} ${f(vb.y)} ${f(vb.w)} ${f(vb.h)}`)}
+function zoom(k,cx,cy){if(cx==null){cx=vb.x+vb.w/2;cy=vb.y+vb.h/2}const nw=Math.min(Math.max(vb.w*k,300),bounds*8);k=nw/vb.w;
+ vb={x:cx-(cx-vb.x)*k,y:cy-(cy-vb.y)*k,w:vb.w*k,h:vb.h*k};apply()}
+let drag=null;
+svg.addEventListener('pointerdown',e=>{if(e.target.closest('.node'))return;drag={x:e.clientX,y:e.clientY,vb:{...vb}};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const s=vb.w/svg.clientWidth;vb.x=drag.vb.x-(e.clientX-drag.x)*s;vb.y=drag.vb.y-(e.clientY-drag.y)*s;apply()});
+const end=()=>{drag=null;svg.classList.remove('drag')};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect(),s=vb.w/r.width;
+ zoom(Math.exp(e.deltaY*.0015),vb.x+(e.clientX-r.left)*s,vb.y+(e.clientY-r.top)*s)},{passive:false});
+$('zin').onclick=()=>zoom(.8);$('zout').onclick=()=>zoom(1.25);$('zfit').onclick=fit;
+new ResizeObserver(()=>{if(vb)fit()}).observe(svg);
+$('q').addEventListener('input',e=>{q=e.target.value.trim();drawMap()});
+
+// 사진
+function hydrate(root){if(!assets)return;root.querySelectorAll('img[data-pid]').forEach(async img=>{const d=await assets.get(img.dataset.pid);if(d&&img.isConnected)img.src=d})}
+async function uploadFiles(files){
+ const out=[];busy++;toast('사진을 올리는 중이에요.');
+ try{for(const file of files){if(!file.type.startsWith('image/')){toast('사진 파일만 올릴 수 있어요.');continue}
+  try{const r=await assets.upload(file);out.push(r.id)}catch(err){toast(err?.message?'사진을 올리지 못했어요: '+err.message:'사진을 올리지 못했어요.')}}}
+ finally{busy--}
+ if(out.length)toast(`사진 ${out.length}장을 올렸어요. 저장을 눌러야 반영돼요.`);return out}
+function upButton(id,multi,label){return assets?`<label class="up" for="${id}">${label}<input id="${id}" type="file" accept="image/*"${multi?' multiple':''}></label>`:'<p class="hint">저장소에 연결되어야 사진을 올릴 수 있어요.</p>'}
+const lb=$('lightbox');lb.onclick=()=>lb.classList.remove('on');
+body.addEventListener('click',e=>{const b=e.target.closest('button.open');if(!b)return;const img=b.querySelector('img');if(img?.src){lb.querySelector('img').src=img.src;lb.classList.add('on')}});
+
+// 패널
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3200)}
+function openDrawer(){drawer.classList.add('open');body.scrollTop=0}
+function closeDrawer(){drawer.classList.remove('open');view=null;confirmDel=false}
+$('close').onclick=closeDrawer;
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(lb.classList.contains('on'))lb.classList.remove('on');else if(drawer.classList.contains('open'))closeDrawer()}});
+const canWrite=()=>!!db;
+const ERR='저장하지 못했어요. 인터넷 연결을 확인해 주세요.';
+
+function openCast(edit=null){view={kind:'cast',edit};if(edit)photos=cast[edit]?.photo?[cast[edit].photo]:[];renderDrawer();openDrawer()}
+function openWorld(id,edit=false){view={kind:'world',id,edit};confirmDel=false;if(edit)photos=(worlds.find(x=>x.id===id)?.photos||[]).slice();renderDrawer();openDrawer()}
+function openNew(){if(!canWrite()){toast('저장소에 연결되어야 세계를 추가할 수 있어요.');return}view={kind:'new'};photos=[];renderDrawer();openDrawer();$('f-name')?.focus()}
+
+function gallery(ids,removable){return ids.length?`<div class="gal">${ids.map((id,i)=>`<figure>${removable?`<img data-pid="${esc(id)}" alt="첨부 사진 ${i+1}"><button type="button" class="x" data-rm="${i}" aria-label="사진 ${i+1} 빼기">×</button>`:`<button type="button" class="open" aria-label="사진 ${i+1} 크게 보기"><img data-pid="${esc(id)}" alt="첨부 사진 ${i+1}" loading="lazy"></button>`}</figure>`).join('')}</div>`:''}
+
+function worldForm(w){
+ const v=w.verdict||'none';
+ return `<form id="wf">
+ <label for="f-name">세계 이름</label><input id="f-name" type="text" required value="${esc(w.name)}">
+ <label for="f-genre">장르</label><input id="f-genre" type="text" value="${esc(w.genre)}">
+ <label>판정</label><div class="seg" role="radiogroup">${Object.entries(VERDICT).map(([k,t])=>`<input type="radio" name="verdict" id="f-v-${k}" value="${k}"${k===v?' checked':''}><label for="f-v-${k}">${t}</label>`).join('')}</div>
+ <label for="f-tagline">한 줄 소개</label><input id="f-tagline" type="text" value="${esc(w.tagline)}">
+ <label>사진</label><div id="pg">${gallery(photos,true)}</div>${upButton('f-photo',true,'+ 사진 첨부')}
+ ${FIELDS.map(([k,t])=>`<label for="f-${k}">${t}</label><textarea id="f-${k}">${esc(w[k])}</textarea>`).join('')}
+ <label for="f-author">작성자</label><input id="f-author" type="text" value="${esc(w.author)}">
+ <div class="row"><button class="btn primary" type="submit">세계 저장</button><button class="btn" type="button" id="cancel">취소</button></div>
+ </form>`}
+function readForm(){const fm=$('wf');if(fm){const o={name:$('f-name').value.trim(),genre:$('f-genre').value.trim(),tagline:$('f-tagline').value.trim(),author:$('f-author').value.trim(),
+ verdict:fm.querySelector('[name=verdict]:checked')?.value||'none',photos:photos.slice()};FIELDS.forEach(([k])=>o[k]=$('f-'+k).value);return o}
+ const cf=$('cf');if(cf)return{name:$('c-name').value.trim(),role:$('c-role').value.trim(),desc:$('c-desc').value,photo:photos[0]||''};return null}
+function bindPhotos(multi){
+ const inp=$(multi?'f-photo':'c-photo'),redraw=()=>{$('pg').innerHTML=multi?gallery(photos,true):portrait(photos[0],'',true);hydrate($('pg'));bindRemove()};
+ const bindRemove=()=>$('pg').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{photos.splice(+b.dataset.rm,1);redraw()});
+ bindRemove();
+ if(inp)inp.onchange=async()=>{const ids=await uploadFiles([...inp.files].slice(0,multi?12:1));inp.value='';if(!$('pg'))return;
+  if(multi)photos.push(...ids);else if(ids[0])photos=[ids[0]];redraw()};
+}
+function portrait(id,name,removable){return `<div class="ph">${id?`<img data-pid="${esc(id)}" alt="${esc(name||'프로필')} 사진">`:esc((name||'?').slice(0,1))}</div>${removable&&id?'<button type="button" class="btn" data-rm="0" style="height:36px;margin-top:8px">사진 빼기</button>':''}`}
+
+function renderDrawer(){
+ if(!view)return;
+ renderInner();hydrate(body);
+}
+function renderInner(){
+ const t=$('dtitle');
+ if(view.kind==='cast'){
+  t.textContent='평가원';
+  if(view.edit){const id=view.edit,m=cast[id]||{},n=CAST.indexOf(id)+1;
+   body.innerHTML=`<h2>주역 ${n} 프로필</h2><form id="cf"><label>프로필 사진</label><div id="pg">${portrait(photos[0],m.name,true)}</div>${upButton('c-photo',false,'+ 사진 고르기')}
+   <label for="c-name">이름</label><input id="c-name" type="text" value="${esc(m.name)}">
+   <label for="c-role">담당 분야</label><input id="c-role" type="text" value="${esc(m.role)}">
+   <label for="c-desc">설명</label><textarea id="c-desc" style="min-height:180px">${esc(m.desc)}</textarea>
+   <div class="row"><button class="btn primary" type="submit">프로필 저장</button><button class="btn" type="button" id="cancel">취소</button></div></form>`;
+   bindPhotos(false);
+   $('cancel').onclick=()=>{view.edit=null;renderDrawer()};
+   $('cf').onsubmit=async e=>{e.preventDefault();if(busy){toast('사진을 다 올린 뒤에 저장해 주세요.');return}const o={...readForm(),updatedAt:Date.now()};
+    try{await db.doc('cast/'+id).set(o);cast[id]=o;view.edit=null;renderDrawer();toast('프로필을 저장했어요.')}catch(err){toast(ERR)}};
+   return}
+  body.innerHTML=`<h2>평가원 주역</h2><div class="cast">${CAST.map((id,i)=>{const m=cast[id]||{};
+   return `<article class="card">${portrait(m.photo,m.name)}<div><h3>${m.name?esc(m.name):`<span class="empty">주역 ${i+1}</span>`}</h3>
+   ${m.role?`<p class="role">${esc(m.role)}</p>`:''}${m.desc?`<p class="txt">${esc(m.desc)}</p>`:`<p class="empty">아직 비어 있어요.</p>`}
+   ${canWrite()?`<button class="btn" data-ed="${id}">프로필 편집</button>`:''}</div></article>`}).join('')}</div>`;
+  body.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{openCast(b.dataset.ed);$('c-name')?.focus()});
+  return}
+ if(view.kind==='new'||view.edit){
+  const w=view.kind==='new'?{}:worlds.find(x=>x.id===view.id);if(!w){closeDrawer();return}
+  t.textContent=view.kind==='new'?'새 세계':'세계 편집';
+  body.innerHTML=`<h2>${view.kind==='new'?'새 세계 추가':esc(w.name)}</h2>`+worldForm(w);
+  bindPhotos(true);
+  $('cancel').onclick=()=>{if(view.kind==='new')closeDrawer();else{view.edit=false;renderDrawer()}};
+  $('wf').onsubmit=async e=>{e.preventDefault();if(busy){toast('사진을 다 올린 뒤에 저장해 주세요.');return}const o=readForm();if(!o.name){$('f-name').focus();return}
+   const isNew=view.kind==='new',id=isNew?'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6):view.id;
+   const prev=isNew?{}:worlds.find(x=>x.id===id)||{};const data={...prev,...o,createdAt:prev.createdAt||Date.now(),updatedAt:Date.now()};delete data.id;
+   try{await db.doc('worlds/'+id).set(data);const i=worlds.findIndex(x=>x.id===id);if(i<0)worlds.push({id,...data});else worlds[i]={id,...data};
+    view={kind:'world',id,edit:false};drawMap();renderDrawer();toast(isNew?'세계를 추가했어요.':'세계를 저장했어요.')}
+   catch(err){toast(ERR)}};
+  return}
+ const w=worlds.find(x=>x.id===view.id);if(!w){closeDrawer();return}
+ const v=w.verdict in VERDICT?w.verdict:'none',filled=FIELDS.filter(([k])=>String(w[k]||'').trim()),ph=w.photos||[];
+ t.textContent='세계 설정';
+ body.innerHTML=`<h2>${esc(w.name)}</h2><div class="pills">${w.genre?`<span class="pill">${esc(w.genre)}</span>`:''}<span class="pill ${v}">${VERDICT[v]}</span></div>
+ ${w.tagline?`<p class="tag">${esc(w.tagline)}</p>`:''}${gallery(ph,false)}
+ ${filled.length?filled.map(([k,tl])=>`<h3>${tl}</h3><p class="txt">${esc(w[k])}</p>`).join(''):`<p class="empty" style="margin-top:20px">아직 적힌 설정이 없어요. 편집을 눌러 채워 넣을 수 있어요.</p>`}
+ <div class="meta">${w.author?'작성자 '+esc(w.author)+'. ':''}${w.updatedAt?new Date(w.updatedAt).toLocaleString('ko-KR')+' 수정':''}</div>
+ ${canWrite()?`<div class="row"><button class="btn primary" id="edit">편집</button><button class="btn danger" id="del">세계 삭제</button></div>
+ ${confirmDel?`<div class="confirm">이 세계와 적힌 설정이 모두 지워져요. 되돌릴 수 없어요.<div class="row"><button class="btn danger" id="del2">삭제하기</button><button class="btn" id="keep">그대로 두기</button></div></div>`:''}`:''}`;
+ if(canWrite()){$('edit').onclick=()=>{openWorld(w.id,true);$('f-name')?.focus()};$('del').onclick=()=>{confirmDel=true;renderDrawer();$('keep')?.focus()};
+  if(confirmDel){$('keep').onclick=()=>{confirmDel=false;renderDrawer()};$('del2').onclick=async()=>{try{await db.doc('worlds/'+w.id).delete();worlds=worlds.filter(x=>x.id!==w.id);closeDrawer();drawMap();toast('세계를 삭제했어요.')}catch(err){toast('삭제하지 못했어요. 인터넷 연결을 확인해 주세요.')}}}}
+}
+
+function status(){$('status').textContent=mode==='loading'?'불러오는 중':mode==='setup'?'아직 저장소가 설정되지 않았어요.':mode==='offline'?'저장소에 연결되지 않아 읽기만 할 수 있어요.':`등록된 세계 ${worlds.length}개`}
+
+async function start(){
+ drawMap();status();
+ const timer=setTimeout(()=>{if(mode==='loading'){mode='offline';status()}},10000);
+ let conn=null;
+ try{conn=await connect()}catch(e){conn=null}
+ if(!conn){clearTimeout(timer);mode=window.FIREBASE_CONFIG?.projectId?'offline':'setup';status();return}
+ db=conn.db;assets=conn.assets;
+ db.collection('worlds').onSnapshot(s=>{clearTimeout(timer);mode='live';worlds=s.docs.map(d=>({id:d.id,...d.data()}));drawMap();status();
+   if(view&&view.kind==='world'&&!view.edit&&drawer.classList.contains('open'))renderDrawer()},
+  err=>{clearTimeout(timer);mode='offline';status();toast('세계 목록을 불러오지 못했어요.')});
+ db.collection('cast').onSnapshot(s=>{cast={};s.docs.forEach(d=>cast[d.id]=d.data());if(view?.kind==='cast'&&!view.edit&&drawer.classList.contains('open'))renderDrawer()},()=>{});
+}
+start();
+</script>
+</body>
+</html>
